@@ -52,9 +52,9 @@ class CloseHub_Content_Abilities {
 			'status' => [ 'type' => 'string' ], 'search' => [ 'type' => 'string' ], 'language' => [ 'type' => 'string' ], 'page' => [ 'type' => 'integer', 'default' => 1 ], 'per_page' => [ 'type' => 'integer', 'default' => 20 ], 'post_type' => [ 'type' => 'string', 'default' => 'post' ],
 			'missing_translation' => [ 'type' => 'string', 'description' => 'WPML language code. Only return posts whose translation group has no post in that language (requires WPML). Each post also returns its translations.' ],
 		] );
-		self::ability( 'closehub/get-post', 'Get post', 'Get one post, page, product, or other supported content item and its CloseHub-managed metadata.', [ self::class, 'get_post' ], [ self::class, 'can_edit_post' ], true, true, [ 'post_id' => [ 'type' => 'integer' ] ], [ 'post_id' ] );
+		self::ability( 'closehub/get-post', 'Get post', 'Get one post, page, product, or other supported content item and its CloseHub-managed metadata, including its page template slug (template, "default" when none is assigned).', [ self::class, 'get_post' ], [ self::class, 'can_edit_post' ], true, true, [ 'post_id' => [ 'type' => 'integer' ] ], [ 'post_id' ], false, 'closehub-content', self::post_output_schema() );
 		self::ability( 'closehub/create-post', 'Create post', 'Create a post as a draft unless another valid status is supplied. To schedule it, send status=future and a future date (site local time, Y-m-d\\TH:i:s). Pass post_type to create a page, product, or other registered content type instead of a post. With WPML, pass language to create it in that language; add translation_of (the original post ID) to also link it as a translation of that post, or omit it to keep it unlinked. To copy an existing post into another language use duplicate-post.', [ self::class, 'create_post' ], [ self::class, 'can_create_post' ], false, false, self::post_fields( true ), [ 'title', 'content' ] );
-		self::ability( 'closehub/update-post', 'Update post', 'Update an existing post, page, product, or other supported content item and its CloseHub metadata. To schedule it, send status=future and a future date (site local time, Y-m-d\\TH:i:s); status=draft on a scheduled post unschedules it. The response returns the final status, date and date_gmt.', [ self::class, 'update_post' ], [ self::class, 'can_edit_post' ], false, false, self::post_fields( false ), [ 'post_id' ] );
+		self::ability( 'closehub/update-post', 'Update post', 'Update an existing post, page, product, or other supported content item and its CloseHub metadata. To schedule it, send status=future and a future date (site local time, Y-m-d\\TH:i:s); status=draft on a scheduled post unschedules it. The response returns the final status, date and date_gmt. To change the page template (pages and other post types that support templates), send template with a slug from the active theme (e.g. page-full); template="default" or "" goes back to the default template. An unknown slug returns an error with the valid templates and changes nothing.', [ self::class, 'update_post' ], [ self::class, 'can_edit_post' ], false, false, self::post_fields( false ) + [ 'template' => [ 'type' => 'string', 'description' => 'Page template slug from the active theme, as listed by get_page_templates() for this post type (classic templates and theme.json customTemplates). "default" or "" removes the assigned template.' ] ], [ 'post_id' ], false, 'closehub-content', self::post_output_schema() );
 		self::ability( 'closehub/upload-media', 'Upload image', 'Upload one image to the Media Library. Use its returned URL as featured_image_url when creating or updating content.', [ self::class, 'upload_media' ], [ self::class, 'can_upload_media' ], false, false, [
 			'filename'    => [ 'type' => 'string' ],
 			'data_base64' => [ 'type' => 'string' ],
@@ -87,13 +87,18 @@ class CloseHub_Content_Abilities {
 		self::ability( 'closehub/get-order-summary', 'Get WooCommerce order summary', 'Get order count, total sales, average order value, and orders for a date range.', [ self::class, 'get_order_summary' ], [ self::class, 'can_manage_woocommerce' ], true, true, [ 'after' => [ 'type' => 'string' ], 'before' => [ 'type' => 'string' ], 'status' => [ 'type' => 'string', 'default' => 'completed,processing' ] ], [ 'after', 'before' ], false, 'closehub-commerce' );
 	}
 
-	private static function ability( string $id, string $label, string $description, array $execute, array $permission, bool $readonly, bool $idempotent, array $properties, array $required = [], bool $destructive = false, string $category = 'closehub-content' ): void {
+	private static function ability( string $id, string $label, string $description, array $execute, array $permission, bool $readonly, bool $idempotent, array $properties, array $required = [], bool $destructive = false, string $category = 'closehub-content', array $output_schema = [] ): void {
 		wp_register_ability( $id, [
 			'label' => $label, 'description' => CloseHub_Network::description( $id, $description ), 'category' => $category,
 			'input_schema' => [ 'type' => 'object', 'properties' => CloseHub_Network::input_properties( $id, $properties ), 'required' => CloseHub_Network::required( $id, $required ) ],
 			'execute_callback' => CloseHub_Network::execute( $id, $execute, $permission ), 'permission_callback' => CloseHub_Network::permission( $id, $permission ),
 			'meta' => [ 'show_in_rest' => true, 'mcp' => [ 'public' => true ], 'annotations' => [ 'readonly' => $readonly, 'destructive' => $destructive, 'idempotent' => $idempotent ] ],
-		] );
+		] + ( $output_schema ? [ 'output_schema' => $output_schema ] : [] ) );
+	}
+
+	/** Output of get-post/update-post: only the template field is described; the other fields stay open. */
+	private static function post_output_schema(): array {
+		return [ 'type' => 'object', 'properties' => [ 'template' => [ 'type' => 'string', 'description' => 'Assigned page template slug, or "default" when none is assigned.' ] ] ];
 	}
 
 	private static function post_fields( bool $creating ): array {
@@ -518,7 +523,7 @@ class CloseHub_Content_Abilities {
 		if ( $translations ) { $data['translations'] = $translations; }
 		if ( $full ) {
 			$categories = is_object_in_taxonomy( $post->post_type, 'category' ) ? wp_get_post_categories( $post->ID, [ 'fields' => 'names' ] ) : [];
-			$data += [ 'content' => $post->post_content, 'content_hash' => hash( 'sha256', $post->post_content ), 'excerpt' => $post->post_excerpt, 'categories' => $categories ] + CloseHub_REST_API::cms_metadata( $post->ID );
+			$data += [ 'content' => $post->post_content, 'content_hash' => hash( 'sha256', $post->post_content ), 'excerpt' => $post->post_excerpt, 'categories' => $categories, 'template' => CloseHub_REST_API::template_slug( $post->ID ) ] + CloseHub_REST_API::cms_metadata( $post->ID );
 		}
 		return $data;
 	}

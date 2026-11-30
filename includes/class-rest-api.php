@@ -84,6 +84,7 @@ class CloseHub_REST_API {
 				],
 				'date'     => [ 'required' => false, 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field', 'description' => 'Publish date in the site local time, Y-m-d\\TH:i:s.' ],
 				'date_gmt' => [ 'required' => false, 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field', 'description' => 'Publish date in UTC, Y-m-d\\TH:i:s. Wins over date.' ],
+				'template' => [ 'required' => false, 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field', 'description' => 'Page template slug from the active theme; "default" or "" removes it.' ],
 				'status'  => [
 					'required'          => false,
 					'type'              => 'string',
@@ -485,9 +486,18 @@ class CloseHub_REST_API {
 			return $schedule;
 		}
 
+		$template = self::template_for( $post->post_type, $request->get_param( 'template' ) );
+		if ( is_wp_error( $template ) ) {
+			return $template;
+		}
+
 		$fields = [ 'ID' => $post_id ] + $schedule;
 		if ( null !== $parent_id ) {
 			$fields['post_parent'] = $parent_id;
+		}
+		if ( null !== $template ) {
+			// wp_update_post() stores _wp_page_template and runs save_post, so caches see the change.
+			$fields['page_template'] = '' === $template ? 'default' : $template;
 		}
 		foreach ( [
 			'title'   => 'post_title',
@@ -510,12 +520,54 @@ class CloseHub_REST_API {
 			}
 		}
 
+		if ( '' === $template ) {
+			// Back to the default template: remove the meta instead of keeping "default".
+			delete_post_meta( $post_id, '_wp_page_template' );
+		}
+
 		$result = $this->save_post_metadata( $post_id, $request );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
 
 		return $this->post_response( $post_id, (string) $request->get_param( 'status' ) );
+	}
+
+	/**
+	 * Validate the optional template param against the active theme's page
+	 * templates for this post type (classic templates and theme.json
+	 * customTemplates). Returns null when not sent, '' for "default" or "",
+	 * the slug when valid, or a WP_Error listing the valid slugs.
+	 */
+	public static function template_for( string $post_type, mixed $template ): string|null|WP_Error {
+		if ( null === $template ) {
+			return null;
+		}
+		if ( ! is_string( $template ) ) {
+			return new WP_Error( 'closehub_invalid_template', 'template must be a string: a template slug, or "default" to remove it.', [ 'status' => 400 ] );
+		}
+		$template = trim( $template );
+		if ( '' === $template || 'default' === $template ) {
+			return '';
+		}
+		$templates = wp_get_theme()->get_page_templates( null, $post_type );
+		if ( ! isset( $templates[ $template ] ) ) {
+			$valid = array_keys( $templates );
+			return new WP_Error(
+				'closehub_invalid_template',
+				$valid
+					? sprintf( 'The template "%1$s" does not exist for the "%2$s" post type. Valid templates: %3$s, or "default".', $template, $post_type, implode( ', ', $valid ) )
+					: sprintf( 'The active theme has no templates for the "%1$s" post type. Only "default" is valid.', $post_type ),
+				[ 'status' => 400, 'valid_templates' => $valid ]
+			);
+		}
+		return $template;
+	}
+
+	/** Assigned page template slug, or "default" when none is set. */
+	public static function template_slug( int $post_id ): string {
+		$slug = (string) get_post_meta( $post_id, '_wp_page_template', true );
+		return '' === $slug ? 'default' : $slug;
 	}
 
 	/**
@@ -638,6 +690,7 @@ class CloseHub_REST_API {
 				'status'   => $post->post_status,
 				'date'     => $post->post_date,
 				'date_gmt' => '0000-00-00 00:00:00' === $post->post_date_gmt ? null : $post->post_date_gmt,
+				'template' => self::template_slug( $post_id ),
 			];
 			if ( 'publish' === $requested_status && 'future' === $post->post_status ) {
 				$response['notice'] = 'The date is in the future, so WordPress scheduled the post (status future) instead of publishing it.';

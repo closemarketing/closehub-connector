@@ -45,6 +45,7 @@ function get_post_type( int $id ): string|false { return isset( $GLOBALS['posts'
 function get_permalink( int $id ): string { return 'https://example.test/?p=' . $id; }
 function wp_get_post_parent_id( int $id ): int { return 0; }
 function get_post_thumbnail_id( int $id ): int { return 0; }
+function get_post_meta( int $id, string $key, bool $single = false ): string { return ""; }
 function is_post_type_hierarchical( string $type ): bool { return false; }
 function is_object_in_taxonomy( string $type, string $taxonomy ): bool { return true; }
 function get_post_type_object( string $type ): object { return (object) [ 'show_ui' => true, 'public' => true ]; }

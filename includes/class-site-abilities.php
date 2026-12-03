@@ -294,8 +294,28 @@ class CloseHub_Site_Abilities {
 	// ── Permalinks ──────────────────────────────────────────────────────────────
 
 	public static function flush_permalinks(): array {
+		// On multisite, CloseHub_Network runs this after switch_to_blog(). WordPress does not re-register
+		// the target site's post types and taxonomies on a switch, so flushing here would store rules built
+		// only from what the site that received the request registered, leaving the target's own custom
+		// post types without rules. Drop the stored rules instead: WordPress regenerates them, in the
+		// site's own context, on its next request (warmed up below).
+		if ( self::is_switched_to_other_site() ) {
+			delete_option( 'rewrite_rules' );
+			wp_remote_get( home_url( '/' ), [ 'blocking' => false, 'timeout' => 1 ] );
+			return [ 'flushed' => true, 'deferred' => true ];
+		}
+
 		flush_rewrite_rules( false );
 		return [ 'flushed' => true ];
+	}
+
+	/** True when a multisite switch_to_blog() put us on a site other than the one that received the request. */
+	private static function is_switched_to_other_site(): bool {
+		if ( ! function_exists( 'ms_is_switched' ) || ! ms_is_switched() ) {
+			return false;
+		}
+		$stack = $GLOBALS['_wp_switched_stack'] ?? [];
+		return $stack && (int) $stack[0] !== get_current_blog_id();
 	}
 
 	// ── .htaccess ───────────────────────────────────────────────────────────────

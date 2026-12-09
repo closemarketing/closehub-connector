@@ -35,6 +35,18 @@ class CloseHub_OAuth {
 	public static function well_known_file_contents(): array { return [ 'oauth-protected-resource' => '{"resource":"https://example.test"}', 'oauth-authorization-server' => '{"issuer":"https://example.test"}' ]; }
 }
 
+if ( ! defined( 'DAY_IN_SECONDS' ) ) { define( 'DAY_IN_SECONDS', 86400 ); }
+function number_format_i18n( $number ): string { return (string) $number; }
+function esc_url( string $url ): string { return $url; }
+
+class CloseHub_Request_Log {
+	public static function counts_since( string $since ): array { return [ 'total' => 42, 'errors' => 3 ]; }
+}
+
+class CloseHub_Request_Log_Admin {
+	public static function url(): string { return 'https://example.test/wp-admin/options-general.php?page=closehub-mcp-log'; }
+}
+
 require_once dirname( __DIR__ ) . '/includes/class-admin.php';
 
 function closehub_test_assert( bool $condition, string $message ): void {
@@ -58,6 +70,7 @@ $page = static function () use ( $render ): string {
 $output = $page();
 $key    = 'chk_' . str_repeat( 'a', 48 );
 closehub_test_assert( false !== strpos( $output, 'One API key connects both' ), 'The single-key intro is missing.' );
+closehub_test_assert( false !== strpos( $output, '42 in the last 24 hours (3 errors).' ) && false !== strpos( $output, 'page=closehub-mcp-log' ), 'The MCP request summary and log link are missing.' );
 closehub_test_assert( false !== strpos( $output, 'type="password" id="closehub-api-key" value="' . $key . '"' ), 'The API key must be masked by default.' );
 closehub_test_assert( false !== strpos( $output, 'data-closehub-copy="Bearer ' . $key . '"' ), 'The complete Bearer header value must be copyable.' );
 closehub_test_assert( false !== strpos( $output, 'data-closehub-copy="https://example.test"' ), 'The copyable Site URL is missing.' );

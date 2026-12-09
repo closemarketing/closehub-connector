@@ -247,6 +247,17 @@ class CloseHub_Admin {
 					</td>
 				</tr>
 				<tr>
+					<th scope="row"><?php esc_html_e( 'MCP requests', 'closehub-connector' ); ?></th>
+					<td>
+						<?php $mcp_counts = CloseHub_Request_Log::counts_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ); ?>
+						<?php
+						/* translators: 1: requests in the last 24 hours, 2: failed requests. */
+						echo esc_html( sprintf( __( '%1$s in the last 24 hours (%2$s errors).', 'closehub-connector' ), number_format_i18n( $mcp_counts['total'] ), number_format_i18n( $mcp_counts['errors'] ) ) );
+						?>
+						<a href="<?php echo esc_url( CloseHub_Request_Log_Admin::url() ); ?>"><?php esc_html_e( 'View log', 'closehub-connector' ); ?></a>
+					</td>
+				</tr>
+				<tr>
 					<th scope="row"><?php esc_html_e( 'Acts as user', 'closehub-connector' ); ?></th>
 					<td>
 						<?php if ( $acts_as ) : ?>

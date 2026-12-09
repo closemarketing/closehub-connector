@@ -34,6 +34,8 @@ includes/
     class-rest-api.php          All REST endpoints under /wp-json/closehub/v1/
     class-woocommerce-stats.php Store statistics maths for GET /woocommerce/store-stats, on plain order rows so it is testable without WordPress
     class-admin.php             Settings → CloseHub admin page
+    class-request-log.php       MCP request log: one install-wide table ({$wpdb->base_prefix}closehub_mcp_log) filled from rest_post_dispatch for the MCP route (auth failures included), pruned daily by WP-Cron; `summarize()` is pure and unit tested
+    class-request-log-admin.php Settings → CloseHub MCP log (Network Admin → Settings on multisite): totals, top tools/clients/IPs, filterable list, clear button
     class-oauth.php             MCP OAuth 2.1 + PKCE authorization server
     class-pattern-abilities.php MCP abilities to read block patterns (list-theme-patterns metadata only, get-theme-pattern content) so a client can build landing pages and send them to create-post
     class-content-abilities.php MCP abilities for posts/orders (list/get/create/update/trash, precise Gutenberg block replacement, WooCommerce order summary)
@@ -109,6 +111,10 @@ Registers all routes on `rest_api_init`, same routes regardless of multisite. Ev
 On a single site, adds one page (no tabs) at **Settings → CloseHub** with the API key, endpoint, MCP URL, acting user, Claude Team steps, and an Advanced OAuth section (`manage_options` capability required); the regenerate action uses a nonce (`closehub_regenerate_key`) and redirects with a `closehub_notice=regenerated` query param on success.
 
 On multisite, the per-site Settings page is not registered at all — instead a **Network Admin → Settings → CloseHub** page is added (`manage_network_options` capability required), showing the single key shared by the whole network plus a table of every site in it. This avoids a non-super-admin site admin being able to view/regenerate the network-wide key. `register()` picks one branch or the other based on `is_multisite()`.
+
+### MCP request log
+
+`CloseHub_Request_Log` records one row per HTTP request to `/mcp/mcp-adapter-default-server` (method, tool, `site_id` argument, status, `isError`/JSON-RPC error message, duration, user, auth, IP, user agent, session). How the request authenticated comes from `CloseHub_OAuth::last_auth()`, set in `authenticate()`. Logging never changes the response and swallows its own errors. Retention: `closehub_mcp_log_retention_days` (default 30); disable with `closehub_mcp_log_enabled`. Request arguments and response bodies are never stored, only their summary. The table is dropped on uninstall.
 
 ## Conventions
 

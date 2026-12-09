@@ -26,3 +26,7 @@ if ( is_multisite() ) {
 } else {
 	CloseHub_OAuth::uninstall();
 }
+
+// One install-wide table ({$wpdb->base_prefix}closehub_mcp_log), not per site.
+require_once __DIR__ . '/includes/class-request-log.php';
+CloseHub_Request_Log::uninstall();

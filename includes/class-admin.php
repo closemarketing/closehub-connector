@@ -152,15 +152,46 @@ class CloseHub_Admin {
 	}
 
 	public function render_page(): void {
-		if ( current_user_can( 'manage_options' ) ) {
-			$this->render_settings( false );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
 		}
+		if ( CloseHub_Request_Log_Admin::TAB === self::current_tab() ) {
+			( new CloseHub_Request_Log_Admin() )->render();
+			return;
+		}
+		$this->render_settings( false );
 	}
 
 	public function render_network_page(): void {
-		if ( current_user_can( 'manage_network_options' ) ) {
-			$this->render_settings( true );
+		if ( ! current_user_can( 'manage_network_options' ) ) {
+			return;
 		}
+		if ( CloseHub_Request_Log_Admin::TAB === self::current_tab() ) {
+			( new CloseHub_Request_Log_Admin() )->render();
+			return;
+		}
+		$this->render_settings( true );
+	}
+
+	private static function current_tab(): string {
+		return isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'settings'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
+	}
+
+	/**
+	 * Tabs of the CloseHub page. Links are query-only, so they stay on
+	 * options-general.php or, on multisite, network settings.php.
+	 */
+	public static function render_tabs( string $active ): void {
+		$tabs = [
+			'settings' => [ __( 'Settings', 'closehub-connector' ), '?page=closehub-connector' ],
+			'mcp-log'  => [ __( 'MCP log', 'closehub-connector' ), '?page=closehub-connector&tab=mcp-log' ],
+		];
+		echo '<nav class="nav-tab-wrapper" aria-label="' . esc_attr__( 'CloseHub sections', 'closehub-connector' ) . '">';
+		foreach ( $tabs as $slug => [ $label, $href ] ) {
+			$current = $slug === $active;
+			echo '<a href="' . esc_url( $href ) . '" class="nav-tab' . ( $current ? ' nav-tab-active' : '' ) . '"' . ( $current ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>';
+		}
+		echo '</nav>';
 	}
 
 	/**
@@ -200,6 +231,7 @@ class CloseHub_Admin {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'CloseHub Connector', 'closehub-connector' ); ?></h1>
+			<?php self::render_tabs( 'settings' ); ?>
 			<p>
 				<?php
 				echo esc_html(
@@ -244,6 +276,17 @@ class CloseHub_Admin {
 						<?php if ( ! class_exists( '\\WP\\MCP\\Plugin' ) ) : ?>
 							<p class="description"><?php esc_html_e( 'The MCP Adapter is not available. Reinstall the plugin package to include its Composer dependencies.', 'closehub-connector' ); ?></p>
 						<?php endif; ?>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'MCP requests', 'closehub-connector' ); ?></th>
+					<td>
+						<?php $mcp_counts = CloseHub_Request_Log::counts_since( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ); ?>
+						<?php
+						/* translators: 1: requests in the last 24 hours, 2: failed requests. */
+						echo esc_html( sprintf( __( '%1$s in the last 24 hours (%2$s errors).', 'closehub-connector' ), number_format_i18n( $mcp_counts['total'] ), number_format_i18n( $mcp_counts['errors'] ) ) );
+						?>
+						<a href="<?php echo esc_url( CloseHub_Request_Log_Admin::url() ); ?>"><?php esc_html_e( 'View log', 'closehub-connector' ); ?></a>
 					</td>
 				</tr>
 				<tr>

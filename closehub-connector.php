@@ -25,13 +25,16 @@ register_deactivation_hook( __FILE__, 'closehub_deactivate' );
 function closehub_activate(): void {
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-api-key.php';
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-oauth.php';
+	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-request-log.php';
 	CloseHub_API_Key::maybe_generate();
 	CloseHub_OAuth::install();
+	CloseHub_Request_Log::install();
 	CloseHub_OAuth::ensure_well_known_files();
 	flush_rewrite_rules();
 }
 
 function closehub_deactivate(): void {
+	wp_clear_scheduled_hook( 'closehub_mcp_log_prune' );
 	flush_rewrite_rules();
 }
 
@@ -50,6 +53,8 @@ function closehub_init(): void {
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-woocommerce-stats.php';
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-rest-api.php';
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-admin.php';
+	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-request-log.php';
+	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-request-log-admin.php';
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-network.php';
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-content-abilities.php';
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-pattern-abilities.php';
@@ -62,7 +67,9 @@ function closehub_init(): void {
 	( new CloseHub_REST_API() )->register();
 	( new CloseHub_Package_REST() )->register();
 	( new CloseHub_Admin() )->register();
+	( new CloseHub_Request_Log_Admin() )->register();
 	CloseHub_OAuth::init();
+	CloseHub_Request_Log::register();
 
 	if ( class_exists( '\\WP\\MCP\\Plugin' ) ) {
 		\WP\MCP\Plugin::instance();

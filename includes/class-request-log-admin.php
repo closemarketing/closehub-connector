@@ -3,47 +3,23 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Settings → CloseHub MCP log (Network Admin → Settings on multisite): the
- * requests received by the MCP endpoint, with 24 h / 7 day totals, the most
- * called tools and clients, and a filterable, paginated list.
+ * "MCP log" tab of Settings → CloseHub (Network Admin → Settings on
+ * multisite): the requests received by the MCP endpoint, with 1 h / 24 h /
+ * 7 day totals, the most called tools and clients, and a filterable,
+ * paginated list. CloseHub_Admin renders the page and calls render() for
+ * this tab.
  */
 class CloseHub_Request_Log_Admin {
-	public const SLUG = 'closehub-mcp-log';
+	public const TAB = 'mcp-log';
 	private const PER_PAGE = 50;
 
 	public function register(): void {
-		if ( is_multisite() ) {
-			add_action( 'network_admin_menu', [ $this, 'add_network_menu' ] );
-		} else {
-			add_action( 'admin_menu', [ $this, 'add_menu' ] );
-		}
 		add_action( 'admin_init', [ $this, 'handle_clear' ] );
 	}
 
-	public function add_menu(): void {
-		add_options_page(
-			__( 'CloseHub MCP requests', 'closehub-connector' ),
-			__( 'CloseHub MCP log', 'closehub-connector' ),
-			'manage_options',
-			self::SLUG,
-			[ $this, 'render' ]
-		);
-	}
-
-	public function add_network_menu(): void {
-		add_submenu_page(
-			'settings.php',
-			__( 'CloseHub MCP requests', 'closehub-connector' ),
-			__( 'CloseHub MCP log', 'closehub-connector' ),
-			'manage_network_options',
-			self::SLUG,
-			[ $this, 'render' ]
-		);
-	}
-
 	public static function url( array $args = [] ): string {
-		$base = is_multisite() ? network_admin_url( 'settings.php?page=' . self::SLUG ) : admin_url( 'options-general.php?page=' . self::SLUG );
-		return add_query_arg( $args, $base );
+		$base = is_multisite() ? network_admin_url( 'settings.php?page=closehub-connector' ) : admin_url( 'options-general.php?page=closehub-connector' );
+		return add_query_arg( array_merge( [ 'tab' => self::TAB ], $args ), $base );
 	}
 
 	private static function capability(): string {
@@ -88,7 +64,8 @@ class CloseHub_Request_Log_Admin {
 		$pages   = (int) ceil( $result['total'] / self::PER_PAGE );
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'CloseHub MCP requests', 'closehub-connector' ); ?></h1>
+			<h1><?php esc_html_e( 'CloseHub Connector', 'closehub-connector' ); ?></h1>
+			<?php CloseHub_Admin::render_tabs( self::TAB ); ?>
 			<p>
 				<?php
 				printf(
@@ -129,7 +106,8 @@ class CloseHub_Request_Log_Admin {
 
 			<h2><?php esc_html_e( 'Requests', 'closehub-connector' ); ?></h2>
 			<form method="get" class="closehub-log-filters">
-				<input type="hidden" name="page" value="<?php echo esc_attr( self::SLUG ); ?>" />
+				<input type="hidden" name="page" value="closehub-connector" />
+				<input type="hidden" name="tab" value="<?php echo esc_attr( self::TAB ); ?>" />
 				<label>
 					<?php esc_html_e( 'Tool or method', 'closehub-connector' ); ?>
 					<input type="text" name="tool" value="<?php echo esc_attr( $tool ); ?>" class="regular-text" placeholder="closehub-update-post" />

@@ -1119,7 +1119,7 @@ class CloseHub_REST_API {
 			return '';
 		}
 		$base = $m[1];
-		if ( preg_match( '/^(.+?)-v?\d+(?:\.\d+)*(?:[-.+][0-9A-Za-z.\-]*)?$/', $base, $v ) ) {
+		if ( preg_match( '/^(.+)-v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.\-]+)?$/', $base, $v ) ) {
 			return strtolower( $v[1] );
 		}
 		return strtolower( $base );

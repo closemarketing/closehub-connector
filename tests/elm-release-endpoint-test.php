@@ -373,6 +373,9 @@ $GLOBALS['closehub_test_product_downloads'][501] = [];
 foreach ( [
 	'manual'  => '/path/to/manual.pdf',
 	'other'   => '/path/to/other-plugin-2.0.0.zip',
+	'cf7'     => '/path/to/contact-form-7-6.0.0.zip',
+	'cf7beta' => '/path/to/frontconsent-pro-addon-1.0.0-beta1.zip',
+	'oldbeta' => '/path/to/frontconsent-pro-1.1.0-rc1.zip',
 	'old'     => '/path/to/frontconsent-pro-1.0.0.zip',
 ] as $id => $file ) {
 	$d = new WC_Product_Download();
@@ -387,7 +390,7 @@ call_update_elm_release_data( make_request( [
 ] ) );
 $files = array_map( static fn( $d ) => $d->get_file(), array_values( $GLOBALS['closehub_test_product_downloads'][501] ) );
 sort( $files );
-$expected = [ '/path/to/frontconsent-pro-1.1.0.zip', '/path/to/manual.pdf', '/path/to/other-plugin-2.0.0.zip' ];
+$expected = [ '/path/to/contact-form-7-6.0.0.zip', '/path/to/frontconsent-pro-1.1.0.zip', '/path/to/frontconsent-pro-addon-1.0.0-beta1.zip', '/path/to/manual.pdf', '/path/to/other-plugin-2.0.0.zip' ];
 if ( $files !== $expected ) {
 	fwrite( STDERR, "A new version must replace the previous zip of the same plugin and keep the rest. Got: " . implode( ', ', $files ) . "\n" );
 	exit( 1 );

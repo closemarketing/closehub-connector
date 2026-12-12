@@ -144,6 +144,7 @@ No. It integrates with those plugins using their public PHP APIs but is not deve
 == Changelog ==
 
 = Unreleased =
+* Fixed `elm-releases` adding a new download file to the product on every release: a new version now replaces the previous `{slug}-{version}.zip` of the same plugin. With several files on the product, Easy License Manager served a zip of zips and WordPress failed to update with "No plugins found". Other downloads (manuals, zips of other plugins) are kept.
 * Added the optional `template` param to `closehub/update-post` and `PUT /closehub/v1/posts/{id}`: assigns the page template (`_wp_page_template`) by slug, e.g. `page-full`, checked against the active theme's templates for that post type (including theme.json `customTemplates`). `default` or an empty string removes it. An unknown slug returns `closehub_invalid_template` with the valid slugs and changes nothing. Same permission as any edit (`edit_post`). `get-post` and post responses now return `template` (the slug, or `default`).
 
 = 1.3.3 =

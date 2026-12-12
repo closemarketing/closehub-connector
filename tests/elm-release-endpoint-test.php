@@ -366,6 +366,33 @@ if ( count( $downloads_after_second ) !== 2 ) {
 	exit( 1 );
 }
 
+// 11c) A new version of the same plugin replaces the previous version's zip
+// (ELM bundles every download into one zip, which WordPress can't install),
+// while unrelated downloads and zips of other plugins are kept.
+$GLOBALS['closehub_test_product_downloads'][501] = [];
+foreach ( [
+	'manual'  => '/path/to/manual.pdf',
+	'other'   => '/path/to/other-plugin-2.0.0.zip',
+	'old'     => '/path/to/frontconsent-pro-1.0.0.zip',
+] as $id => $file ) {
+	$d = new WC_Product_Download();
+	$d->set_id( $id );
+	$d->set_name( basename( $file ) );
+	$d->set_file( $file );
+	$GLOBALS['closehub_test_product_downloads'][501][ $id ] = $d;
+}
+call_update_elm_release_data( make_request( [
+	'id'      => $release_id,
+	'zip_url' => '/path/to/frontconsent-pro-1.1.0.zip',
+] ) );
+$files = array_map( static fn( $d ) => $d->get_file(), array_values( $GLOBALS['closehub_test_product_downloads'][501] ) );
+sort( $files );
+$expected = [ '/path/to/frontconsent-pro-1.1.0.zip', '/path/to/manual.pdf', '/path/to/other-plugin-2.0.0.zip' ];
+if ( $files !== $expected ) {
+	fwrite( STDERR, "A new version must replace the previous zip of the same plugin and keep the rest. Got: " . implode( ', ', $files ) . "\n" );
+	exit( 1 );
+}
+
 // 12) Route registration: zip_url's validate_callback rejects an empty string.
 $create_zip_url_arg = $GLOBALS['closehub_test_registered_routes']['/elm-releases']['args']['zip_url'];
 if ( ( $create_zip_url_arg['validate_callback'] )( '' ) ) {

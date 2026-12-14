@@ -162,6 +162,10 @@ LiteSpeed caveats:
 - `litespeed_purge_post` silently ignores posts whose status is not `publish`/`trash`/`private`/`draft`; `purge_litespeed()` reports those in `failed_post_ids`.
 - There is no public action to clear only CSS/JS, so `minify_cleared` is `true` only with `scope=all` (`litespeed_purge_all` already includes CSS/JS).
 
+### Product backorders (`closehub/set-product-backorders`)
+
+`CloseHub_Site_Abilities::set_product_backorders()` changes only the WooCommerce backorders setting (`no` / `notify` / `yes`) of up to 500 products or variations per call, through `WC_Product::set_backorders()` + `save()`; stock, price and every other field are left alone. `dry_run` defaults to `true` and returns `would_change` rows without saving. An optional `sku` per item is compared with the real SKU and a mismatch is reported as an error, not changed. Each item returns `before`, `after` and `status` (`changed`, `unchanged`, `would_change`, `error`), plus `counts`. Changed products and their parents are purged through `clear_cache()` (scope `posts`). Needs `edit_products`. `get-post` on a product or variation returns `backorders`.
+
 ### SEO plugins
 
 SEO title/description/focus keyword are written for every active plugin among Rank Math (`rank_math_*`), Yoast (`_yoast_wpseo_*`) and SEOPress (`_seopress_titles_title`, `_seopress_titles_desc`, `_seopress_analysis_target_kw`), and read back with that same precedence (`CloseHub_REST_API::cms_metadata()`). `closehub/set-post-noindex` writes only the first active one; SEOPress stores `_seopress_robots_index = 'yes'` for noindex and deletes the meta to clear it.

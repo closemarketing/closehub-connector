@@ -245,6 +245,13 @@ KEY tool (tool)
 	// ── Queries for the admin screen ──────────────────────────────────────────
 
 	/**
+	 * The site a request is shown under: the `site_id` it targeted on a
+	 * network, otherwise the site whose endpoint received it. Every site
+	 * filter uses it so a subsite's requests are found where they are shown.
+	 */
+	public const SITE_EXPR = '(CASE WHEN target_site_id > 0 THEN target_site_id ELSE blog_id END)';
+
+	/**
 	 * @param array{tool?:string,errors?:bool,blog_id?:int} $filters
 	 * @return array{rows:array<int,array>,total:int}
 	 */
@@ -264,7 +271,7 @@ KEY tool (tool)
 		$sql  = 'SELECT COUNT(*) AS total, COALESCE(SUM(is_error), 0) AS errors FROM ' . self::table() . ' WHERE created_at >= %s';
 		$args = [ $since ];
 		if ( $blog_id > 0 ) {
-			$sql   .= ' AND blog_id = %d';
+			$sql   .= ' AND ' . self::SITE_EXPR . ' = %d';
 			$args[] = $blog_id;
 		}
 		$row = $wpdb->get_row( $wpdb->prepare( $sql, $args ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery
@@ -286,7 +293,7 @@ KEY tool (tool)
 		$sql  = "SELECT {$expr} AS label, COUNT(*) AS total, COALESCE(SUM(is_error), 0) AS errors, ROUND(AVG(duration_ms)) AS avg_ms FROM " . self::table() . " WHERE created_at >= %s AND {$expr} <> ''";
 		$args = [ $since ];
 		if ( $blog_id > 0 ) {
-			$sql   .= ' AND blog_id = %d';
+			$sql   .= ' AND ' . self::SITE_EXPR . ' = %d';
 			$args[] = $blog_id;
 		}
 		$sql   .= " GROUP BY {$expr} ORDER BY total DESC LIMIT %d";
@@ -308,7 +315,7 @@ KEY tool (tool)
 			$clauses[] = 'is_error = 1';
 		}
 		if ( ! empty( $filters['blog_id'] ) ) {
-			$clauses[] = 'blog_id = %d';
+			$clauses[] = self::SITE_EXPR . ' = %d';
 			$args[]    = (int) $filters['blog_id'];
 		}
 		return [ $clauses ? 'WHERE ' . implode( ' AND ', $clauses ) : '', $args ];

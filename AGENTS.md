@@ -115,7 +115,7 @@ On multisite, the per-site Settings page is not registered at all — instead a 
 
 ### MCP request log
 
-`CloseHub_Request_Log` records one row per HTTP request to `/mcp/mcp-adapter-default-server` (method, tool, `site_id` argument, status, `isError`/JSON-RPC error message, duration, user, auth, IP, user agent, session). How the request authenticated comes from `CloseHub_OAuth::last_auth()`, set in `authenticate()`. Logging never changes the response and swallows its own errors. Retention: `closehub_mcp_log_retention_days` (default 30); disable with `closehub_mcp_log_enabled`. Request arguments and response bodies are never stored, only their summary. The table is dropped on uninstall.
+`CloseHub_Request_Log` records one row per HTTP request to `/mcp/mcp-adapter-default-server` (method, tool, `site_id` argument, status, `isError`/JSON-RPC error message, duration, user, auth, IP, user agent, session). How the request authenticated comes from `CloseHub_OAuth::last_auth()`, set in `authenticate()`. Logging never changes the response and swallows its own errors. Retention: `closehub_mcp_log_retention_days` (default 30); disable with `closehub_mcp_log_enabled`. On a network a row is shown under its target `site_id` when there is one, otherwise under the site that received it (`SITE_EXPR`); the admin site filter, totals and top tables use the same rule. Request arguments and response bodies are never stored, only their summary. The table is dropped on uninstall.
 
 ### MCP discovery cache
 

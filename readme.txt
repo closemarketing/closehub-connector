@@ -4,8 +4,8 @@ Tags: api, integration, closehub, woocommerce, gravity-forms
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.3.3
-Version: 1.3.3
+Stable tag: 1.4.0
+Version: 1.4.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -143,12 +143,14 @@ No. It integrates with those plugins using their public PHP APIs but is not deve
 
 == Changelog ==
 
-= Unreleased =
+= 1.4.0 =
 * Added the `closehub/set-product-backorders` ability: changes only the backorders setting (`no`, `notify` or `yes`) of up to 500 WooCommerce products or variations per call, without touching stock or prices. `dry_run` defaults to true and shows what would change; pass `dry_run=false` to save. An optional `sku` per item is checked against the product and mismatches are skipped. Changed products are purged from the page cache. Needs `edit_products`. `get-post` on a product now returns `backorders`.
 * Fixed `elm-releases` adding a new download file to the product on every release: a new version now replaces the previous `{slug}-{version}.zip` of the same plugin. With several files on the product, Easy License Manager served a zip of zips and WordPress failed to update with "No plugins found". Other downloads (manuals, zips of other plugins) are kept.
 * Added the optional `template` param to `closehub/update-post` and `PUT /closehub/v1/posts/{id}`: assigns the page template (`_wp_page_template`) by slug, e.g. `page-full`, checked against the active theme's templates for that post type (including theme.json `customTemplates`). `default` or an empty string removes it. An unknown slug returns `closehub_invalid_template` with the valid slugs and changes nothing. Same permission as any edit (`edit_post`). `get-post` and post responses now return `template` (the slug, or `default`).
 * Added an MCP request log in a new "MCP log" tab of Settings → CloseHub (Network Admin → Settings on multisite): every request to the MCP endpoint is recorded with its JSON-RPC method, tool, HTTP status, error message, duration, user, authentication type (API key, OAuth, cookie, invalid or none), IP, user agent and MCP session. The page shows totals for the last hour, 24 hours and 7 days, the most called tools and methods, the busiest clients and IPs, and a filterable list. Rows older than 30 days are deleted daily (`closehub_mcp_log_retention_days` filter); `closehub_mcp_log_enabled` turns logging off. The Settings tab shows the last 24 hours' count with a link to the log.
 * Added a cache for MCP discovery: the answers to `tools/list` and `server/discover` are kept in a transient per user, site, locale and protocol version, and replayed for identical requests (response header `X-CloseHub-MCP-Cache: HIT`). Authentication, the MCP route permission check and session validation still run on every request. The cache is cleared when a plugin is activated, deactivated or updated, or the theme changes, and entries expire after 12 hours (`closehub_mcp_discovery_cache_ttl`). `closehub_mcp_discovery_cache_enabled` turns it off.
+* Fixed `closehub/flush-permalinks` on a multisite site other than the one that received the request: WordPress does not register the target site's post types on `switch_to_blog()`, so the flush stored rules without that site's custom post types. The stored rules are now dropped and the site is warmed up, so WordPress rebuilds them in its own context; the response returns `deferred: true`.
+* Updated `wordpress/mcp-adapter` to 0.7.2.
 
 = 1.3.3 =
 * Added post scheduling to `closehub/create-post`, `closehub/update-post` and the `/closehub/v1/posts` endpoints: `status` accepts `future`, and the new `date` (site local time) and `date_gmt` (UTC, wins over `date`) take `Y-m-d\TH:i:s`. `status=future` without a date, or with a past one, returns an error; `status=publish` with a future date is left to WordPress, which schedules it, and the response says so; `status=draft` on a scheduled post unschedules it and keeps the date. Scheduling needs `publish_posts` (or the post type's equivalent), like publishing. Responses now return the final `status`, `date` and `date_gmt` read from the database; `get-post`/`list-posts` return `date_gmt`.

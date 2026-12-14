@@ -1058,30 +1058,71 @@ class CloseHub_REST_API {
 	}
 
 	/**
-	 * Points a product's downloadable file for this plugin's zip at $zip_url,
-	 * without touching any other downloads already on the product (e.g. a
-	 * manual PDF, or a previous zip under a different filename). The id is
-	 * derived deterministically from the zip's filename, so a later call for
-	 * the same filename updates that same download in place — including
-	 * across requests, since WooCommerce doesn't record which download id an
-	 * elm-releases update last touched — while a different filename adds a
-	 * new entry instead of guessing which existing one to overwrite.
+	 * Points a product's downloadable file for this plugin's zip at $zip_url.
+	 *
+	 * Older versions of the same plugin zip ({slug}-{version}.zip with a
+	 * different version) are removed, so the product keeps a single plugin
+	 * zip: when a product has several downloads, Easy License Manager serves
+	 * all of them bundled in one zip, and WordPress then fails to update with
+	 * "No plugins found". Any other download (a manual PDF, a zip with a
+	 * different slug) is kept untouched. The id is derived deterministically
+	 * from the zip's filename, so a later call for the same filename updates
+	 * that same download in place.
 	 */
 	private function set_product_download( WC_Product $product, string $zip_url ): void {
 		$existing     = $product->get_downloads();
 		$name         = wp_basename( (string) wp_parse_url( $zip_url, PHP_URL_PATH ) );
 		$download_id  = md5( 'closehub-elm-release:' . $name );
+		$slug         = $this->get_zip_slug( $name );
 
 		$download = new WC_Product_Download();
 		$download->set_id( $download_id );
 		$download->set_name( $name );
 		$download->set_file( $zip_url );
 
-		$existing[ $download_id ] = $download;
+		// Put the new zip where the previous one was (keeping the order of
+		// the product's downloads) and drop any other older copy.
+		$downloads = [];
+		$placed    = false;
+		foreach ( $existing as $key => $old ) {
+			$old_name = wp_basename( (string) wp_parse_url( (string) $old->get_file(), PHP_URL_PATH ) );
+			$replaces = (string) $key === $download_id || ( '' !== $slug && $this->get_zip_slug( $old_name ) === $slug );
+			if ( ! $replaces ) {
+				$downloads[ $key ] = $old;
+				continue;
+			}
+			if ( ! $placed ) {
+				$downloads[ $download_id ] = $download;
+				$placed                    = true;
+			}
+		}
+		if ( ! $placed ) {
+			$downloads[ $download_id ] = $download;
+		}
+		$existing = $downloads;
 
 		$product->set_downloadable( true );
 		$product->set_downloads( $existing );
 		$product->save();
+	}
+
+	/**
+	 * Returns the plugin slug of a versioned plugin zip filename
+	 * ("frontconsent-pro-1.1.0.zip" -> "frontconsent-pro"), or the name
+	 * without ".zip" when it carries no version. Empty for non-zip files.
+	 *
+	 * @param string $name Zip filename.
+	 * @return string
+	 */
+	private function get_zip_slug( string $name ): string {
+		if ( ! preg_match( '/^(.+)\.zip$/i', $name, $m ) ) {
+			return '';
+		}
+		$base = $m[1];
+		if ( preg_match( '/^(.+)-v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.\-]+)?$/', $base, $v ) ) {
+			return strtolower( $v[1] );
+		}
+		return strtolower( $base );
 	}
 
 	/**

@@ -763,7 +763,7 @@ class CloseHub_Site_Abilities {
 		$output = [ 'dry_run' => $dry_run, 'counts' => $counts, 'items' => $results ];
 		if ( $purge ) {
 			$cache = self::clear_cache( [ 'scope' => 'posts', 'post_ids' => array_values( $purge ) ] );
-			$output['cache'] = is_wp_error( $cache ) ? [ 'cleared' => false, 'message' => $cache->message ] : $cache;
+			$output['cache'] = is_wp_error( $cache ) ? [ 'cleared' => false, 'message' => $cache->get_error_message() ] : $cache;
 		}
 		return $output;
 	}

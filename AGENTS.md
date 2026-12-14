@@ -34,6 +34,9 @@ includes/
     class-rest-api.php          All REST endpoints under /wp-json/closehub/v1/
     class-woocommerce-stats.php Store statistics maths for GET /woocommerce/store-stats, on plain order rows so it is testable without WordPress
     class-admin.php             Settings → CloseHub admin page
+    class-request-log.php       MCP request log: one install-wide table ({$wpdb->base_prefix}closehub_mcp_log) filled from rest_post_dispatch for the MCP route (auth failures included), pruned daily by WP-Cron; `summarize()` is pure and unit tested
+    class-request-log-admin.php "MCP log" tab of Settings → CloseHub (`&tab=mcp-log`, rendered through `CloseHub_Admin::render_page()`; Network Admin → Settings on multisite): totals, top tools/clients/IPs, filterable list, clear button
+    class-discovery-cache.php   Transient cache of MCP `tools/list` / `server/discover` answers (rest_pre_dispatch / rest_post_dispatch), invalidated on plugin/theme changes
     class-oauth.php             MCP OAuth 2.1 + PKCE authorization server
     class-pattern-abilities.php MCP abilities to read block patterns (list-theme-patterns metadata only, get-theme-pattern content) so a client can build landing pages and send them to create-post
     class-content-abilities.php MCP abilities for posts/orders (list/get/create/update/trash, precise Gutenberg block replacement, WooCommerce order summary)
@@ -106,9 +109,17 @@ Registers all routes on `rest_api_init`, same routes regardless of multisite. Ev
 
 ### `CloseHub_Admin` (`includes/class-admin.php`)
 
-On a single site, adds one page (no tabs) at **Settings → CloseHub** with the API key, endpoint, MCP URL, acting user, Claude Team steps, and an Advanced OAuth section (`manage_options` capability required); the regenerate action uses a nonce (`closehub_regenerate_key`) and redirects with a `closehub_notice=regenerated` query param on success.
+On a single site, adds one page at **Settings → CloseHub** with two tabs: Settings (the API key, endpoint, MCP URL, acting user, Claude Team steps, and an Advanced OAuth section) and MCP log (`CloseHub_Request_Log_Admin`), `manage_options` capability required; the regenerate action uses a nonce (`closehub_regenerate_key`) and redirects with a `closehub_notice=regenerated` query param on success.
 
 On multisite, the per-site Settings page is not registered at all — instead a **Network Admin → Settings → CloseHub** page is added (`manage_network_options` capability required), showing the single key shared by the whole network plus a table of every site in it. This avoids a non-super-admin site admin being able to view/regenerate the network-wide key. `register()` picks one branch or the other based on `is_multisite()`.
+
+### MCP request log
+
+`CloseHub_Request_Log` records one row per HTTP request to `/mcp/mcp-adapter-default-server` (method, tool, `site_id` argument, status, `isError`/JSON-RPC error message, duration, user, auth, IP, user agent, session). How the request authenticated comes from `CloseHub_OAuth::last_auth()`, set in `authenticate()`. Logging never changes the response and swallows its own errors. Retention: `closehub_mcp_log_retention_days` (default 30); disable with `closehub_mcp_log_enabled`. On a network a row is shown under its target `site_id` when there is one, otherwise under the site that received it (`SITE_EXPR`); the admin site filter, totals and top tables use the same rule. Request arguments and response bodies are never stored, only their summary. The table is dropped on uninstall.
+
+### MCP discovery cache
+
+`CloseHub_Discovery_Cache` stores the `result` of a successful `tools/list` or `server/discover` answer in a transient and replays it, with the new JSON-RPC `id`, for an identical request. The key covers the key generation (site option `closehub_mcp_discovery_generation`), a fingerprint (`CLOSEHUB_VERSION`, active plugins, network-active plugins, theme, registered tool count), blog, user, user locale, method, params, the `MCP-Protocol-Version`/`Mcp-Method`/`Mcp-Name` headers and, for session revisions, the negotiated version. Before serving it still runs the MCP route's own permission callback and, for session revisions (anything but 2026-07-28), the adapter's `HttpSessionValidator`; `server/discover` is only cached under 2026-07-28. Batches, notifications, other methods, errors and anonymous requests always go to the adapter. Responses carry `X-CloseHub-MCP-Cache: MISS|HIT`. `flush()` bumps the generation and runs on `activated_plugin`, `deactivated_plugin`, `switch_theme`, `upgrader_process_complete` and `active_plugins`/`active_sitewide_plugins` updates. TTL: `closehub_mcp_discovery_cache_ttl` (default 12 h); disable with `closehub_mcp_discovery_cache_enabled`. It only skips the adapter's request handling: WordPress loading, REST route registration and tool registration still run on every request.
 
 ## Conventions
 

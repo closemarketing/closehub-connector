@@ -26,3 +26,14 @@ if ( is_multisite() ) {
 } else {
 	CloseHub_OAuth::uninstall();
 }
+
+// One install-wide table ({$wpdb->base_prefix}closehub_mcp_log), not per site.
+require_once __DIR__ . '/includes/class-request-log.php';
+CloseHub_Request_Log::uninstall();
+
+// Discovery cache entries are transients that expire on their own.
+if ( is_multisite() ) {
+	delete_site_option( 'closehub_mcp_discovery_generation' );
+} else {
+	delete_option( 'closehub_mcp_discovery_generation' );
+}

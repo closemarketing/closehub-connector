@@ -16,6 +16,14 @@ class CloseHub_OAuth {
 	private const MIME_HTACCESS_BEGIN = '# BEGIN CloseHub OAuth Discovery MIME';
 	private const MIME_HTACCESS_END = '# END CloseHub OAuth Discovery MIME';
 
+	/** How the current MCP request authenticated, for the request log. */
+	private static array $last_auth = [ 'auth' => '', 'client_id' => '' ];
+
+	/** @return array{auth:string,client_id:string} '' auth when this request was not a Bearer MCP call. */
+	public static function last_auth(): array {
+		return self::$last_auth;
+	}
+
 	public static function init(): void {
 		self::maybe_upgrade();
 		add_action( 'init', [ self::class, 'well_known' ], 1 );
@@ -343,11 +351,13 @@ class CloseHub_OAuth {
 		$token = $matches[1];
 		if ( str_starts_with( $token, 'chk_' ) ) {
 			$user_id = CloseHub_API_Key::authenticate( $token );
-			if ( null === $user_id ) { return self::error( 'invalid_token', 'The access token is invalid or revoked.', 401 ); }
+			if ( null === $user_id ) { self::$last_auth = [ 'auth' => 'invalid', 'client_id' => '' ]; return self::error( 'invalid_token', 'The access token is invalid or revoked.', 401 ); }
+			self::$last_auth = [ 'auth' => 'api_key', 'client_id' => '' ];
 			wp_set_current_user( $user_id ); return true;
 		}
-		global $wpdb; $row = $wpdb->get_row( $wpdb->prepare( 'SELECT user_id FROM ' . self::table( 'tokens' ) . ' WHERE access_hash = %s AND revoked = 0 AND expires_at > %s', self::hash( $token ), gmdate( 'Y-m-d H:i:s' ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		if ( ! $row ) { return self::error( 'invalid_token', 'The access token is invalid, expired, or revoked.', 401 ); }
+		global $wpdb; $row = $wpdb->get_row( $wpdb->prepare( 'SELECT user_id, client_id FROM ' . self::table( 'tokens' ) . ' WHERE access_hash = %s AND revoked = 0 AND expires_at > %s', self::hash( $token ), gmdate( 'Y-m-d H:i:s' ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		if ( ! $row ) { self::$last_auth = [ 'auth' => 'invalid', 'client_id' => '' ]; return self::error( 'invalid_token', 'The access token is invalid, expired, or revoked.', 401 ); }
+		self::$last_auth = [ 'auth' => 'oauth', 'client_id' => (string) $row['client_id'] ];
 		wp_set_current_user( (int) $row['user_id'] ); return true;
 	}
 

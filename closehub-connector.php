@@ -55,6 +55,7 @@ function closehub_init(): void {
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-admin.php';
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-request-log.php';
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-request-log-admin.php';
+	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-discovery-cache.php';
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-network.php';
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-content-abilities.php';
 	require_once CLOSEHUB_PLUGIN_DIR . 'includes/class-pattern-abilities.php';
@@ -70,6 +71,7 @@ function closehub_init(): void {
 	( new CloseHub_Request_Log_Admin() )->register();
 	CloseHub_OAuth::init();
 	CloseHub_Request_Log::register();
+	CloseHub_Discovery_Cache::register();
 
 	if ( class_exists( '\\WP\\MCP\\Plugin' ) ) {
 		\WP\MCP\Plugin::instance();

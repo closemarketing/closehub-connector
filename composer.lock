@@ -71,16 +71,16 @@
         },
         {
             "name": "wordpress/mcp-adapter",
-            "version": "v0.7.3",
+            "version": "v0.7.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/WordPress/mcp-adapter.git",
-                "reference": "c3febf85f0c548a981b3b775c7e23acea9681a2d"
+                "reference": "c1eff3f6f039f8ec76b5a20961a1733e8f59a13f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/WordPress/mcp-adapter/zipball/c3febf85f0c548a981b3b775c7e23acea9681a2d",
-                "reference": "c3febf85f0c548a981b3b775c7e23acea9681a2d",
+                "url": "https://api.github.com/repos/WordPress/mcp-adapter/zipball/c1eff3f6f039f8ec76b5a20961a1733e8f59a13f",
+                "reference": "c1eff3f6f039f8ec76b5a20961a1733e8f59a13f",
                 "shasum": ""
             },
             "require": {
@@ -138,7 +138,7 @@
                 "issues": "https://github.com/wordpress/mcp-adapter/issues",
                 "source": "https://github.com/wordpress/mcp-adapter"
             },
-            "time": "2026-12-10T12:47:38+00:00"
+            "time": "2026-12-16T13:10:40+00:00"
         },
         {
             "name": "wordpress/php-mcp-schema",
